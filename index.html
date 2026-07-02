@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>절차적 맵 생성 알고리즘 탐구 툴</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<header class="app-header">
+  <h1>절차적 맵 생성 알고리즘의 수학적 분석 및 응용</h1>
+  <p class="subtitle">Cellular Automata · Perlin Noise · BSP — 연결성 · 개방률 · 프랙탈 차원 · 정보 엔트로피</p>
+</header>
+
+<main class="layout">
+  <section class="panel controls">
+    <h2>맵 생성</h2>
+
+    <label class="field">
+      <span>알고리즘</span>
+      <select id="algorithmSelect">
+        <option value="cellular">🟡 Cellular Automata (동굴)</option>
+        <option value="perlin">🟢 Perlin Noise (자연 지형)</option>
+        <option value="bsp">🔵 BSP (던전)</option>
+      </select>
+    </label>
+
+    <div class="field-row">
+      <label class="field">
+        <span>가로 (width)</span>
+        <input type="number" id="widthInput" value="70" min="20" max="200" />
+      </label>
+      <label class="field">
+        <span>세로 (height)</span>
+        <input type="number" id="heightInput" value="50" min="20" max="150" />
+      </label>
+    </div>
+
+    <div id="paramContainer" class="param-container"></div>
+
+    <div class="field-row">
+      <label class="field">
+        <span>셀 크기 (px)</span>
+        <input type="range" id="cellSizeInput" min="3" max="16" value="9" />
+      </label>
+      <label class="field checkbox-field">
+        <input type="checkbox" id="showGridInput" />
+        <span>격자선 표시</span>
+      </label>
+    </div>
+
+    <div class="button-row">
+      <button id="regenerateBtn" class="btn primary">🔄 재생성</button>
+      <button id="randomSeedBtn" class="btn">🎲 랜덤 시드</button>
+    </div>
+    <p class="seed-display">seed: <span id="seedDisplay">-</span></p>
+
+    <div class="button-row">
+      <button id="exportJsonBtn" class="btn">⬇ JSON 내보내기</button>
+      <button id="exportPngBtn" class="btn">⬇ PNG 내보내기</button>
+    </div>
+
+    <div class="button-row">
+      <button id="playModeBtn" class="btn">🎮 플레이 모드</button>
+    </div>
+    <p class="hint">플레이 모드: 방향키 / WASD로 이동, 시야가 밝혀집니다.</p>
+  </section>
+
+  <section class="panel canvas-area">
+    <h2 id="canvasTitle">동굴 지형 (Cellular Automata)</h2>
+    <div class="canvas-scroll">
+      <canvas id="mapCanvas"></canvas>
+    </div>
+  </section>
+
+  <section class="panel metrics">
+    <h2>수학 지표</h2>
+
+    <div class="metric-card">
+      <h3>개방률 (Open Ratio)</h3>
+      <p class="metric-value" id="metricOpenRatio">-</p>
+      <p class="metric-desc">Floor 타일 수 / 전체 타일 수 — 확률분포</p>
+    </div>
+
+    <div class="metric-card">
+      <h3>연결성 (Connectivity)</h3>
+      <p class="metric-value" id="metricConnectivity">-</p>
+      <p class="metric-desc">그래프 연결 컴포넌트 수 · 최대 컴포넌트 비율 — 그래프 이론 / 퍼콜레이션</p>
+    </div>
+
+    <div class="metric-card">
+      <h3>프랙탈 차원 (Box-counting D)</h3>
+      <p class="metric-value" id="metricFractal">-</p>
+      <p class="metric-desc">log N(s) vs log(1/s) 회귀 기울기 — 프랙탈 기하학</p>
+    </div>
+
+    <div class="metric-card">
+      <h3>정보 엔트로피 (H)</h3>
+      <p class="metric-value" id="metricEntropy">-</p>
+      <p class="metric-desc">H = -Σ p·log₂(p) (floor/wall) — 정보이론</p>
+    </div>
+
+    <div class="metric-card">
+      <h3>구조적 엔트로피 (2×2 블록)</h3>
+      <p class="metric-value" id="metricBlockEntropy">-</p>
+      <p class="metric-desc">국소 패턴 다양성, 0~1 정규화 — 정보이론</p>
+    </div>
+
+    <div class="metric-card difficulty-card">
+      <h3>추정 난이도 프로파일</h3>
+      <p class="metric-value" id="metricDifficulty">-</p>
+      <p class="metric-desc">연결성·프랙탈 차원·엔트로피 조합 기반 자동 추정</p>
+    </div>
+  </section>
+</main>
+
+<section class="panel experiment">
+  <details>
+    <summary><h2 style="display:inline">📊 실험 설계 — 파라미터별 반복 실험</h2></summary>
+    <div class="experiment-body">
+      <p class="hint">선택한 알고리즘의 핵심 변인을 여러 값으로 바꿔가며 반복 생성하고, 4가지 지표의 평균·표준편차를 비교합니다.</p>
+      <div class="field-row">
+        <label class="field">
+          <span>변인 (parameter)</span>
+          <select id="experimentParamSelect"></select>
+        </label>
+        <label class="field">
+          <span>값 목록 (쉼표로 구분)</span>
+          <input type="text" id="experimentValuesInput" />
+        </label>
+        <label class="field">
+          <span>반복 횟수</span>
+          <input type="number" id="experimentRepeatsInput" value="100" min="10" max="500" />
+        </label>
+      </div>
+      <div class="button-row">
+        <button id="runExperimentBtn" class="btn primary">▶ 실험 실행</button>
+        <button id="exportCsvBtn" class="btn">⬇ CSV 내보내기</button>
+      </div>
+      <progress id="experimentProgress" value="0" max="100" style="width:100%; display:none;"></progress>
+
+      <div class="experiment-results" id="experimentResults" style="display:none;">
+        <table id="experimentTable"></table>
+        <div class="chart-grid">
+          <canvas id="chartOpenRatio" width="360" height="220"></canvas>
+          <canvas id="chartConnectivity" width="360" height="220"></canvas>
+          <canvas id="chartFractal" width="360" height="220"></canvas>
+          <canvas id="chartEntropy" width="360" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+  </details>
+</section>
+
+<footer class="app-footer">
+  <p>정보 + 수학 융합 탐구 — 절차적 맵 생성 알고리즘의 수학적 특성 비교 및 게임 응용</p>
+</footer>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
